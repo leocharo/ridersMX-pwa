@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>RidersMX</title>
+    <meta name="description" content="Comunidad para motociclistas: garaje, rodadas, reseñas, foro, simulador y diagnóstico con IA." />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#3B82F6" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="RidersMX" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+    <style id="pwa-ui">
+      #pwa-offline {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 9999;
+        padding: 8px 12px;
+        background: #b91c1c;
+        color: #fff;
+        font: 600 14px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+      }
+      #pwa-install {
+        display: none;
+        position: fixed;
+        right: 16px;
+        bottom: 88px;
+        z-index: 9999;
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 999px;
+        background: #3b82f6;
+        color: #fff;
+        font: 600 14px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+        cursor: pointer;
+      }
+    </style>
+
+    <script>
+      // Registro del service worker (guía PWA de Expo).
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker
+            .register('/sw.js')
+            .then(function (registration) {
+              console.log('Service Worker registrado con alcance:', registration.scope);
+            })
+            .catch(function (error) {
+              console.error('Error al registrar el Service Worker:', error);
+            });
+        });
+      }
+
+      // Botón "Instalar app" cuando el navegador lo permite.
+      var promptInstalacion = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        promptInstalacion = e;
+        var boton = document.getElementById('pwa-install');
+        if (boton) boton.style.display = 'block';
+      });
+      window.addEventListener('appinstalled', function () {
+        promptInstalacion = null;
+        var boton = document.getElementById('pwa-install');
+        if (boton) boton.style.display = 'none';
+      });
+      function instalarPWA() {
+        if (!promptInstalacion) return;
+        promptInstalacion.prompt();
+        promptInstalacion.userChoice.finally(function () {
+          promptInstalacion = null;
+          document.getElementById('pwa-install').style.display = 'none';
+        });
+      }
+
+      // Aviso de modo sin conexión.
+      function actualizarConexion() {
+        var aviso = document.getElementById('pwa-offline');
+        if (aviso) aviso.style.display = navigator.onLine ? 'none' : 'block';
+      }
+      window.addEventListener('online', actualizarConexion);
+      window.addEventListener('offline', actualizarConexion);
+      document.addEventListener('DOMContentLoaded', actualizarConexion);
+    </script>
+  </head>
+
+  <body>
+    <noscript>Necesitas habilitar JavaScript para usar RidersMX.</noscript>
+    <div id="pwa-offline" role="status">Sin conexión: puedes navegar la app, pero los datos de la comunidad no se actualizarán hasta que vuelva la red.</div>
+    <div id="root"></div>
+    <button id="pwa-install" type="button" onclick="instalarPWA()">Instalar RidersMX</button>
+  </body>
+</html>
