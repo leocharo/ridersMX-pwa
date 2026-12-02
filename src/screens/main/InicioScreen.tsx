@@ -17,6 +17,7 @@ import { obtenerTotalNotificacionesProgramadas } from '../../services/notificati
 import { navigate } from '../../utils/helper/navigationRef';
 import { useStreak } from '../../utils/hooks/useStreak';
 import Skeleton from '../../components/Skeleton';
+import RodadasEjemplo from '../../components/RodadasEjemplo';
 
 interface DashboardMoto {
   id: string;
@@ -258,6 +259,9 @@ export default function InicioScreen({ navigation }: any) {
         rachaSalvada={rachaSalvadaRecientemente}
         onPress={handleRachaPress}
       />
+
+      {/* PWA: ejemplos de rodadas de la comunidad (solo web) */}
+      {Platform.OS === 'web' && <RodadasEjemplo />}
 
       {/* 3. SECCIÓN: RESUMEN DE TU MOTO / GARAJE */}
       <View style={styles.sectionHeader}>

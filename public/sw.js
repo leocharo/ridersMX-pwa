@@ -1,10 +1,10 @@
-/* Service worker de RidersMX (PWA).
+﻿/* Service worker de RidersMX (PWA).
  * - Precarga el "shell" (index, manifiesto, iconos) para abrir sin conexión.
  * - Navegación: red primero; sin red, responde con el index cacheado.
  * - Archivos estáticos propios (JS/CSS/fuentes/imágenes): caché primero.
  * - Peticiones a otros dominios (Supabase, Gemini, EmailJS) no se cachean.
  */
-const VERSION = 'ridersmx-v1';
+const VERSION = 'ridersmx-v11';
 const SHELL = [
   '/',
   '/index.html',

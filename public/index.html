@@ -62,6 +62,78 @@
         cursor: pointer;
       }
     </style>
+    <style id="landing-ui">
+      #landing {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        overflow-y: auto;
+        background: #f8fafc;
+        color: #0f172a;
+        font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      #landing.oculto { display: none; }
+      #landing * { box-sizing: border-box; }
+      .l-wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+      .l-nav {
+        position: sticky; top: 0; z-index: 2;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .l-nav .l-wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+      .l-marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; color: #0f172a; text-decoration: none; }
+      .l-marca img { width: 38px; height: 38px; border-radius: 10px; }
+      .l-links { display: flex; align-items: center; gap: 28px; }
+      .l-links a { color: #334155; text-decoration: none; font-weight: 500; }
+      .l-links a:hover { color: #3b82f6; }
+      .l-btn {
+        display: inline-block; padding: 12px 22px; border-radius: 10px; border: 0;
+        font-weight: 600; font-size: 15px; line-height: 1; font-family: inherit; cursor: pointer; text-decoration: none;
+      }
+      .l-btn-pri { background: #3b82f6; color: #fff; }
+      .l-btn-pri:hover { background: #2563eb; }
+      .l-btn-sec { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+      .l-btn-sec:hover { border-color: #3b82f6; color: #3b82f6; }
+      .l-hero { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #3b82f6 100%); color: #fff; padding: 88px 0 96px; }
+      .l-hero .l-wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; }
+      .l-etiqueta { display: inline-block; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.14); font-size: 13px; font-weight: 600; letter-spacing: .3px; }
+      .l-hero h1 { font-size: 52px; line-height: 1.1; margin: 18px 0 16px; letter-spacing: -1px; }
+      .l-hero p { font-size: 19px; color: #cbd5e1; margin: 0 0 32px; max-width: 560px; }
+      .l-hero .l-acciones { display: flex; gap: 14px; flex-wrap: wrap; }
+      .l-hero .l-btn-sec { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+      .l-hero .l-btn-sec:hover { background: rgba(255,255,255,.1); color: #fff; }
+      .l-logo-grande { justify-self: center; width: 300px; height: 300px; border-radius: 48px; background: #fff; padding: 20px; box-shadow: 0 30px 60px rgba(0,0,0,.35); }
+      .l-seccion { padding: 80px 0; }
+      .l-seccion h2 { font-size: 34px; margin: 0 0 10px; text-align: center; letter-spacing: -.5px; }
+      .l-sub { text-align: center; color: #64748b; margin: 0 auto 48px; max-width: 620px; }
+      .l-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+      .l-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 26px; }
+      .l-card .l-ico { width: 46px; height: 46px; border-radius: 12px; background: #dbeafe; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 14px; }
+      .l-card h3 { margin: 0 0 6px; font-size: 18px; }
+      .l-card p { margin: 0; color: #475569; font-size: 15px; }
+      .l-pasos { background: #fff; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+      .l-pasos ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; counter-reset: paso; }
+      .l-pasos li { counter-increment: paso; padding: 24px; border-radius: 16px; background: #f8fafc; }
+      .l-pasos li::before { content: counter(paso); display: inline-flex; width: 34px; height: 34px; border-radius: 50%; background: #3b82f6; color: #fff; font-weight: 700; align-items: center; justify-content: center; margin-bottom: 12px; }
+      .l-pasos strong { display: block; margin-bottom: 4px; }
+      .l-pasos span { color: #475569; font-size: 15px; }
+      .l-cta { text-align: center; }
+      .l-cta .l-acciones { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+      .l-footer { background: #0f172a; color: #94a3b8; padding: 28px 0; font-size: 14px; }
+      .l-footer .l-wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+      #landing-install { display: none; }
+      @media (max-width: 860px) {
+        .l-links a { display: none; }
+        .l-hero { padding: 56px 0 64px; }
+        .l-hero .l-wrap { grid-template-columns: 1fr; text-align: center; }
+        .l-hero h1 { font-size: 36px; }
+        .l-hero p { margin-left: auto; margin-right: auto; }
+        .l-hero .l-acciones { justify-content: center; }
+        .l-logo-grande { width: 180px; height: 180px; border-radius: 32px; }
+        .l-grid, .l-pasos ol { grid-template-columns: 1fr; }
+      }
+    </style>
 
     <script>
       // Registro del service worker (guía PWA de Expo).
@@ -85,6 +157,8 @@
         promptInstalacion = e;
         var boton = document.getElementById('pwa-install');
         if (boton) boton.style.display = 'block';
+        var botonLanding = document.getElementById('landing-install');
+        if (botonLanding) botonLanding.style.display = 'inline-block';
       });
       window.addEventListener('appinstalled', function () {
         promptInstalacion = null;
@@ -97,8 +171,30 @@
         promptInstalacion.userChoice.finally(function () {
           promptInstalacion = null;
           document.getElementById('pwa-install').style.display = 'none';
+          document.getElementById('landing-install').style.display = 'none';
         });
       }
+
+      // Página de inicio (landing): se muestra al entrar desde el navegador.
+      // Se omite si la app está instalada (modo standalone) o si ya se entró en esta pestaña.
+      function entrarApp() {
+        document.getElementById('landing').classList.add('oculto');
+        try { sessionStorage.setItem('ridersmx-entro', '1'); } catch (e) {}
+      }
+      function volverInicio() {
+        try { sessionStorage.removeItem('ridersmx-entro'); } catch (e) {}
+        var l = document.getElementById('landing');
+        l.classList.remove('oculto');
+        l.scrollTop = 0;
+      }
+      document.addEventListener('DOMContentLoaded', function () {
+        var instalada =
+          window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        var yaEntro = false;
+        try { yaEntro = sessionStorage.getItem('ridersmx-entro') === '1'; } catch (e) {}
+        if (instalada || yaEntro) entrarApp();
+        document.getElementById('anio').textContent = new Date().getFullYear();
+      });
 
       // Aviso de modo sin conexión.
       function actualizarConexion() {
@@ -113,6 +209,83 @@
 
   <body>
     <noscript>Necesitas habilitar JavaScript para usar RidersMX.</noscript>
+
+    <div id="landing">
+      <header class="l-nav">
+        <div class="l-wrap">
+          <a class="l-marca" href="#" onclick="document.getElementById('landing').scrollTop=0;return false;">
+            <img src="/icons/icon-192.png" alt="" /> RidersMX
+          </a>
+          <nav class="l-links">
+            <a href="#funciones">Funciones</a>
+            <a href="#como-funciona">Cómo funciona</a>
+            <a href="#comenzar">Comenzar</a>
+            <button class="l-btn l-btn-pri" type="button" onclick="entrarApp()">Iniciar sesión</button>
+          </nav>
+        </div>
+      </header>
+
+      <section class="l-hero">
+        <div class="l-wrap">
+          <div>
+            <span class="l-etiqueta">Comunidad de motociclistas en México</span>
+            <h1>Todo lo que necesitas para rodar, en un solo lugar.</h1>
+            <p>Administra tu garaje, organiza rodadas, comparte reseñas, conversa en el foro y diagnostica tu moto con inteligencia artificial.</p>
+            <div class="l-acciones">
+              <button class="l-btn l-btn-pri" type="button" onclick="entrarApp()">Entrar a RidersMX</button>
+              <a class="l-btn l-btn-sec" href="#funciones">Conocer más</a>
+            </div>
+          </div>
+          <img class="l-logo-grande" src="/icons/icon-512.png" alt="Logo de RidersMX" />
+        </div>
+      </section>
+
+      <section class="l-seccion" id="funciones">
+        <div class="l-wrap">
+          <h2>Funciones principales</h2>
+          <p class="l-sub">Herramientas pensadas para el día a día del motociclista, disponibles desde cualquier navegador.</p>
+          <div class="l-grid">
+            <div class="l-card"><div class="l-ico">🏍️</div><h3>Mi garaje</h3><p>Registra tus motocicletas, su información, seguro y mantenimientos.</p></div>
+            <div class="l-card"><div class="l-ico">📅</div><h3>Agenda y rodadas</h3><p>Crea eventos, únete a rodadas y recibe recordatorios antes de cada salida.</p></div>
+            <div class="l-card"><div class="l-ico">💬</div><h3>Foro de la comunidad</h3><p>Publica dudas, comparte experiencias y comenta con otros riders.</p></div>
+            <div class="l-card"><div class="l-ico">⭐</div><h3>Reseñas</h3><p>Califica talleres, rutas y lugares para ayudar a la comunidad a elegir mejor.</p></div>
+            <div class="l-card"><div class="l-ico">🤖</div><h3>Diagnóstico con IA</h3><p>Describe una falla y recibe posibles causas y recomendaciones al instante.</p></div>
+            <div class="l-card"><div class="l-ico">🔥</div><h3>Rachas y simulador</h3><p>Mantén tu racha diaria y pon a prueba tus conocimientos de manejo.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="l-seccion l-pasos" id="como-funciona">
+        <div class="l-wrap">
+          <h2>Cómo funciona</h2>
+          <p class="l-sub">Empieza en menos de un minuto.</p>
+          <ol>
+            <li><strong>Crea tu cuenta</strong><span>Regístrate con tu correo y completa tu perfil de rider.</span></li>
+            <li><strong>Agrega tu moto</strong><span>Da de alta tus motocicletas en tu garaje virtual.</span></li>
+            <li><strong>Únete a la comunidad</strong><span>Participa en el foro, las rodadas y las reseñas.</span></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="l-seccion l-cta" id="comenzar">
+        <div class="l-wrap">
+          <h2>¿Listo para rodar?</h2>
+          <p class="l-sub">Úsala directo en el navegador o instálala en tu computadora o teléfono para abrirla como una app.</p>
+          <div class="l-acciones">
+            <button class="l-btn l-btn-pri" type="button" onclick="entrarApp()">Entrar a RidersMX</button>
+            <button class="l-btn l-btn-sec" id="landing-install" type="button" onclick="instalarPWA()">Instalar en este dispositivo</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="l-footer">
+        <div class="l-wrap">
+          <span>© <span id="anio"></span> RidersMX. Proyecto académico.</span>
+          <span>Hecho para la comunidad motociclista de México.</span>
+        </div>
+      </footer>
+    </div>
+
     <div id="pwa-offline" role="status">Sin conexión: puedes navegar la app, pero los datos de la comunidad no se actualizarán hasta que vuelva la red.</div>
     <div id="root"></div>
     <button id="pwa-install" type="button" onclick="instalarPWA()">Instalar RidersMX</button>

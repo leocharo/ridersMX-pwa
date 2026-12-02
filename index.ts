@@ -1,3 +1,4 @@
+import './src/utils/webAlert'; // PWA: muestra Alert.alert en el navegador
 import { registerRootComponent } from 'expo';
 
 import App from './App';

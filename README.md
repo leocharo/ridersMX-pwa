@@ -1,3 +1,9 @@
+# RidersMX — Aplicación web progresiva (PWA)
+
+**Página publicada:** https://ridersmx.netlify.app
+
+---
+
 npm start
 
 Este comando inicia automáticamente el servidor Python del chatbot junto con

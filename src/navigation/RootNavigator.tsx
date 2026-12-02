@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import WebShell from './WebShell'; // PWA: barra de navegación tipo página web
 import { Animated, Platform } from 'react-native';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -17,6 +18,7 @@ import { useTheme } from '../../assets/theme/ThemeContext';
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 import OnboardingScreen from '../screens/main/OnboardingScreen';
+import InvitadoScreen from '../screens/main/InvitadoScreen'; // PWA: vista sin iniciar sesión
 
 import InicioScreen from '../screens/main/InicioScreen';
 import MenuScreen from '../screens/main/MenuScreen';
@@ -89,6 +91,10 @@ import DiagnosticoScreen from '../screens/menu_options/DiagnosticoScreen';
 // ZONA DE IMPORTACIONES: LEONARDO
 // ============================================================================
 import ResenasScreen from '../screens/menu_options/ResenasScreen';
+import PreRideChecklistScreen from '../screens/menu_options/PreRideChecklistScreen';
+import EmergencyServicesScreen from '../screens/menu_options/EmergencyServicesScreen';
+import FuelRangeCalculatorScreen from '../screens/main/FuelRangeCalculatorScreen';
+import DiarioRutasScreen from '../screens/main/DiarioRutasScreen';
 
 
 
@@ -151,7 +157,11 @@ function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: theme.primary,
         tabBarInactiveTintColor: theme.textSecondary,
-        tabBarStyle: { backgroundColor: theme.card, borderTopColor: theme.border },
+        // PWA: en web la navegación va en la barra superior (WebShell).
+        tabBarStyle:
+          Platform.OS === 'web'
+            ? { display: 'none' }
+            : { backgroundColor: theme.card, borderTopColor: theme.border },
       }}
     >
       <Tab.Screen
@@ -201,13 +211,25 @@ export default function RootNavigator({ isFirstLaunch, hasSession }: { isFirstLa
     },
   };
 
-  return (
-    <>
-      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <NavigationContainer ref={navigationRef} theme={navigationTheme}>
+  // PWA: sin sesión, la web abre la vista de invitado (rodadas, foro e IA) en lugar del login.
+  const rutaInicial = isFirstLaunch
+    ? 'Onboarding'
+    : hasSession
+      ? 'MainApp'
+      : Platform.OS === 'web'
+        ? 'Invitado'
+        : 'Login';
+  const [rutaActual, setRutaActual] = useState<string>(rutaInicial === 'MainApp' ? 'Inicio' : rutaInicial);
+  const actualizarRuta = () => {
+    const nombre = navigationRef.getCurrentRoute()?.name;
+    if (nombre) setRutaActual(nombre);
+  };
+
+  const navegador = (
+      <NavigationContainer ref={navigationRef} theme={navigationTheme} onReady={actualizarRuta} onStateChange={actualizarRuta}>
         <Stack.Navigator
           screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}
-          initialRouteName={isFirstLaunch ? 'Onboarding' : hasSession ? 'MainApp' : 'Login'}
+          initialRouteName={rutaInicial}
         >
           
           {/* ============================================================================ */}
@@ -215,6 +237,7 @@ export default function RootNavigator({ isFirstLaunch, hasSession }: { isFirstLa
           {/* ============================================================================ */}
           <Stack.Screen name="Onboarding" component={OnboardingScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="Invitado" component={InvitadoScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
           
           <Stack.Screen name="MainApp" component={MainTabs} />
@@ -289,6 +312,10 @@ export default function RootNavigator({ isFirstLaunch, hasSession }: { isFirstLa
           {/* ZONA DE PANTALLAS: FERNANDO       */}
           {/* ============================================================================ */}
           <Stack.Screen name="Diagnostico" component={DiagnosticoScreen} />
+          <Stack.Screen name="PreRideChecklist" component={PreRideChecklistScreen} />
+          <Stack.Screen name="EmergencyServices" component={EmergencyServicesScreen} />
+          <Stack.Screen name="FuelRangeCalculator" component={FuelRangeCalculatorScreen} />
+          <Stack.Screen name="DiarioRutas" component={DiarioRutasScreen} />
 
 
 
@@ -305,6 +332,12 @@ export default function RootNavigator({ isFirstLaunch, hasSession }: { isFirstLa
 
         </Stack.Navigator>
       </NavigationContainer>
+  );
+
+  return (
+    <>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      {Platform.OS === 'web' ? <WebShell ruta={rutaActual}>{navegador}</WebShell> : navegador}
     </>
   );
 }

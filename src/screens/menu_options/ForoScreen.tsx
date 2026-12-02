@@ -1,460 +1,332 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  StatusBar,
-  Modal,
-  FlatList,
-  ActivityIndicator,
-  Alert,
-  Platform,
-} from 'react-native';
+// ForoScreen.tsx - Muro del foro: muestra las publicaciones que la comunidad crea
+// en "Nueva publicación" (ForoCrearPublicacion), con búsqueda y filtro por categoría.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Image } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import CustomButton from '../../components/CustomButton';
-import CustomInput from '../../components/CustomInput';
 import { supabase } from '../../services/supabase';
 import { useTheme } from '../../../assets/theme/ThemeContext';
-import type { Theme } from '../../../assets/theme/theme';
+import PublicacionDetalle, { cargarAutores } from '../../components/PublicacionDetalle';
 
-export default function ForoCrearPublicacion({ navigation }: any) {
-  const { isDarkMode, theme } = useTheme();
-  const styles = createStyles(theme);
+type Publicacion = {
+  id: string | number;
+  perfil_id: string;
+  titulo: string;
+  contenido: string;
+  categoria: string;
+  created_at?: string;
+};
 
-  const [titulo, setTitulo] = useState('');
-  const [marca, setMarca] = useState('Italika');
-  const [modeloMoto, setModeloMoto] = useState('');
-  const [categoria, setCategoria] = useState('Rutas');
-  const [descripcion, setDescripcion] = useState('');
-  const [guardando, setGuardando] = useState(false);
+type Autor = { id: string; username?: string | null; nombre_completo?: string | null; avatar_url?: string | null };
 
-  // Ubicación LocationIQ
-  const [ubicacionQuery, setUbicacionQuery] = useState('');
-  const [resultadosUbicacion, setResultadosUbicacion] = useState<any[]>([]);
-  const [cargandoUbicacion, setCargandoUbicacion] = useState(false);
+const CATEGORIAS = ['Todas', 'Rutas', 'Mecánica', 'Compra/Venta', 'Off-Topic'];
 
-  // Modales Marca/Modelo
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalTipo, setModalTipo] = useState<'marca' | 'modelo' | null>(null);
+const COLOR_CATEGORIA: Record<string, string> = {
+  Rutas: '#059669',
+  'Mecánica': '#d97706',
+  'Compra/Venta': '#2563eb',
+  'Off-Topic': '#7c3aed',
+};
 
-  const LOCATIONIQ_KEY = 'pk.55df4ad365d5d977461ab6f7adfadfa8';
+function hace(fecha?: string): string {
+  if (!fecha) return '';
+  const seg = Math.floor((Date.now() - new Date(fecha).getTime()) / 1000);
+  if (seg < 60) return 'hace un momento';
+  const min = Math.floor(seg / 60);
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
+  return new Date(fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
-  const motosPorMarca: Record<string, string[]> = {
-    Italika: ['FT150', 'FT125', 'FT250', 'DM150', 'DM200', 'Vort-X 300'],
-    Bajaj: ['Pulsar NS160', 'Pulsar NS200', 'Pulsar NS250', 'Dominar 250', 'Dominar 400'],
-    Yamaha: ['FZ16', 'FZ25', 'MT03', 'R15'],
-    Honda: ['CB190R', 'CB300R', 'CBR250R'],
-    Suzuki: ['Gixxer 150', 'Gixxer 250', 'GSX-R150'],
-    KTM: ['RC200', 'RC390', 'Duke 200', 'Duke 390'],
-  };
+export default function ForoScreen({ navigation, route }: any) {
+  const { theme } = useTheme();
+  const s = estilos(theme);
 
-  const categorias = [
-    'Rutas',
-    'Mecánica',
-    'Compra/Venta',
-    'Off-Topic',
-  ];
+  const [publicaciones, setPublicaciones] = useState<Publicacion[]>([]);
+  const [autores, setAutores] = useState<Record<string, Autor>>({});
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [categoria, setCategoria] = useState('Todas');
+  const [busqueda, setBusqueda] = useState('');
+  const [miId, setMiId] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<Publicacion | null>(null);
 
-  // Mostrar mensaje unificado (Web / Móvil)
-  const mostrarMensaje = (tituloMsg: string, mensaje: string) => {
-    if (Platform.OS === 'web') {
-      window.alert(`${tituloMsg}: ${mensaje}`);
-    } else {
-      Alert.alert(tituloMsg, mensaje);
-    }
-  };
+  // Si se llega desde una notificación, abre esa publicación.
+  const publicacionPedida: string | undefined = route?.params?.publicacionId;
+  useEffect(() => {
+    if (!publicacionPedida || publicaciones.length === 0) return;
+    const p = publicaciones.find((x) => String(x.id) === String(publicacionPedida));
+    if (p) setAbierta(p);
+    navigation.setParams({ publicacionId: undefined });
+  }, [publicacionPedida, publicaciones, navigation]);
 
-  // Buscador de Ubicación a prueba de fallos
-  const buscarUbicacion = async (texto: string) => {
-    setUbicacionQuery(texto);
-
-    if (!texto || texto.trim().length < 3) {
-      setResultadosUbicacion([]);
-      return;
-    }
-
-    setCargandoUbicacion(true);
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setError(null);
     try {
-      const response = await fetch(
-        `https://api.locationiq.com/v1/autocomplete?key=${LOCATIONIQ_KEY}&q=${encodeURIComponent(
-          texto
-        )}&countrycodes=mx&limit=5&format=json&lang=es`
-      );
-      const data = await response.json();
+      const { data: sesion } = await supabase.auth.getSession();
+      setMiId(sesion.session?.user.id ?? null);
 
-      if (Array.isArray(data)) {
-        setResultadosUbicacion(data);
-      } else {
-        setResultadosUbicacion([]);
+      let { data, error: err } = await supabase
+        .from('foro_publicaciones')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      // Si la tabla no tuviera "created_at", se cargan sin ordenar.
+      if (err && /created_at/i.test(err.message)) {
+        ({ data, error: err } = await supabase.from('foro_publicaciones').select('*').limit(100));
       }
-    } catch (error) {
-      console.error('Error buscando ubicación:', error);
-      setResultadosUbicacion([]);
+      if (err) throw err;
+
+      const lista = (data ?? []) as Publicacion[];
+      setPublicaciones(lista);
+
+      const ids = [...new Set(lista.map((p) => p.perfil_id).filter(Boolean))];
+      setAutores(await cargarAutores(ids));
+    } catch (e: any) {
+      console.error('Error al cargar el foro:', e);
+      setError(e?.message ?? 'No se pudieron cargar las publicaciones.');
     } finally {
-      setCargandoUbicacion(false);
+      setCargando(false);
     }
-  };
+  }, []);
 
-  const seleccionarUbicacion = (item: any) => {
-    const texto = typeof item === 'string' ? item : item?.display_name || '';
-    setUbicacionQuery(texto);
-    setResultadosUbicacion([]);
-  };
+  // Recarga al entrar a la pantalla (por ejemplo, al volver de crear una publicación).
+  useFocusEffect(
+    useCallback(() => {
+      void cargar();
+    }, [cargar]),
+  );
 
-  const abrirModal = (tipo: 'marca' | 'modelo') => {
-    setModalTipo(tipo);
-    setModalVisible(true);
-  };
+  const visibles = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return publicaciones.filter(
+      (p) =>
+        (categoria === 'Todas' || p.categoria === categoria) &&
+        (!q || `${p.titulo} ${p.contenido}`.toLowerCase().includes(q)),
+    );
+  }, [publicaciones, categoria, busqueda]);
 
-  const seleccionarOpcion = (item: string) => {
-    if (modalTipo === 'marca') {
-      setMarca(item);
-      setModeloMoto('');
-    } else if (modalTipo === 'modelo') {
-      setModeloMoto(item);
-    }
-    setModalVisible(false);
-  };
-
-  // Función principal para crear la publicación
-  const crearPublicacion = async () => {
-    console.log('Iniciando creación de publicación...');
-
-    if (!titulo.trim() || !descripcion.trim()) {
-      mostrarMensaje('Campos requeridos', 'Por favor ingresa un título y una descripción.');
-      return;
-    }
-
-    try {
-      setGuardando(true);
-
-      // Obtener sesión igual que en PerfilScreen
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-
-      if (sessionError || !session?.user) {
-        mostrarMensaje('Error de Sesión', 'No se pudo verificar la sesión. Intenta reiniciar la sesión.');
-        setGuardando(false);
-        return;
-      }
-
-      let contenidoCompleto = descripcion.trim();
-      const detallesExtras = [];
-
-      if (marca) detallesExtras.push(`Moto: ${marca}${modeloMoto ? ' ' + modeloMoto : ''}`);
-      if (ubicacionQuery) detallesExtras.push(`Punto: ${ubicacionQuery}`);
-
-      if (detallesExtras.length > 0) {
-        contenidoCompleto += `\n\n📍 ${detallesExtras.join(' | ')}`;
-      }
-
-      // Guardar en la base de datos
-      const { error } = await supabase.from('foro_publicaciones').insert([
-        {
-          perfil_id: session.user.id,
-          titulo: titulo.trim(),
-          contenido: contenidoCompleto,
-          categoria: categoria,
-        },
-      ]);
-
-      if (error) {
-        console.error('Error devuelto por Supabase:', error);
-        mostrarMensaje('Error al guardar', error.message);
-        return;
-      }
-
-      console.log('¡Publicación creada exitosamente!');
-      mostrarMensaje('¡Éxito!', 'Tu publicación ha sido creada.');
-      navigation.goBack();
-    } catch (err: any) {
-      console.error('Error inesperado:', err);
-      mostrarMensaje('Error inesperado', err.message || 'Ocurrió un error al publicar.');
-    } finally {
-      setGuardando(false);
-    }
-  };
+  const conteo = (cat: string) =>
+    cat === 'Todas' ? publicaciones.length : publicaciones.filter((p) => p.categoria === cat).length;
 
   return (
-    <View style={styles.container}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.card}
-      />
-
-      {/* ENCABEZADO */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={22} color={theme.iconPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Nueva Publicación</Text>
-        <View style={{ width: 40 }} />
+    <ScrollView style={s.contenedor} contentContainerStyle={s.contenido}>
+      {/* Encabezado */}
+      <View style={s.encabezado}>
+        <View style={{ flex: 1, minWidth: 220 }}>
+          <Text style={s.titulo}>Foro de riders</Text>
+          <Text style={s.subtitulo}>Rutas, mecánica, compra/venta y más: lo que comparte la comunidad.</Text>
+        </View>
+        <Pressable style={s.botonNuevo} onPress={() => navigation.navigate('ForoCrearPublicacion')}>
+          <Ionicons name="create-outline" size={18} color="#fff" />
+          <Text style={s.botonNuevoTexto}>Nueva publicación</Text>
+        </Pressable>
       </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* TÍTULO */}
-        <CustomInput
-          label="Título de la publicación"
-          placeholder="Ej. Rodada al Volcán este domingo"
-          value={titulo}
-          onChangeText={setTitulo}
+      {/* Búsqueda */}
+      <View style={s.buscador}>
+        <Ionicons name="search" size={18} color={theme.textSecondary} />
+        <TextInput
+          value={busqueda}
+          onChangeText={setBusqueda}
+          placeholder="Buscar publicaciones..."
+          placeholderTextColor={theme.textSecondary}
+          style={s.buscadorInput}
         />
+        {busqueda.length > 0 && (
+          <Pressable onPress={() => setBusqueda('')}>
+            <Ionicons name="close-circle" size={18} color={theme.textSecondary} />
+          </Pressable>
+        )}
+      </View>
 
-        {/* CATEGORÍAS */}
-        <Text style={styles.sectionLabel}>Categoría</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
-          {categorias.map((cat) => {
-            const isSelected = categoria === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                style={[styles.chip, isSelected && styles.chipSelected]}
-                onPress={() => setCategoria(cat)}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* MARCA Y MODELO */}
-        <Text style={styles.sectionLabel}>Detalles de la Moto</Text>
-        <View style={styles.row}>
-          <TouchableOpacity style={styles.selectCard} onPress={() => abrirModal('marca')}>
-            <Text style={styles.selectCardSub}>Marca</Text>
-            <View style={styles.selectCardRow}>
-              <Text style={styles.selectCardValue}>{marca}</Text>
-              <Ionicons name="chevron-down" size={18} color={theme.primary} />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.selectCard} onPress={() => abrirModal('modelo')}>
-            <Text style={styles.selectCardSub}>Modelo</Text>
-            <View style={styles.selectCardRow}>
-              <Text style={[styles.selectCardValue, !modeloMoto && { color: theme.textSecondary }]}>
-                {modeloMoto || 'Seleccionar'}
+      {/* Categorías */}
+      <View style={s.chips}>
+        {CATEGORIAS.map((cat) => {
+          const activo = categoria === cat;
+          const color = COLOR_CATEGORIA[cat] ?? theme.primary;
+          return (
+            <Pressable
+              key={cat}
+              onPress={() => setCategoria(cat)}
+              style={[s.chip, activo && { backgroundColor: color, borderColor: color }]}
+            >
+              <Text style={[s.chipTexto, activo && { color: '#fff' }]}>
+                {cat} {!cargando && `(${conteo(cat)})`}
               </Text>
-              <Ionicons name="chevron-down" size={18} color={theme.primary} />
-            </View>
-          </TouchableOpacity>
+            </Pressable>
+          );
+        })}
+        <Pressable onPress={() => void cargar()} style={s.recargar} aria-label="Recargar publicaciones">
+          <Ionicons name="refresh" size={18} color={theme.primary} />
+        </Pressable>
+      </View>
+
+      {/* Estados */}
+      {cargando ? (
+        <View style={s.estado}>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text style={s.estadoTexto}>Cargando publicaciones...</Text>
         </View>
-
-        {/* DESCRIPCIÓN */}
-        <CustomInput
-          label="Descripción"
-          placeholder="Escribe el itinerario, recomendaciones, punto de encuentro..."
-          value={descripcion}
-          onChangeText={setDescripcion}
-        />
-
-        {/* BUSCADOR DE UBICACIÓN */}
-        <Text style={styles.sectionLabel}>Punto de salida / Ubicación</Text>
-        <View style={styles.locationContainer}>
-          <View style={styles.inputCard}>
-            <Ionicons name="location-outline" size={20} color={theme.iconSecondary} style={{ marginRight: 10 }} />
-            <TextInput
-              style={styles.input}
-              placeholder="Ej. Gasolinera Zavaleta, Puebla"
-              placeholderTextColor={theme.textSecondary}
-              value={ubicacionQuery}
-              onChangeText={buscarUbicacion}
-            />
-            {cargandoUbicacion && <ActivityIndicator size="small" color={theme.primary} />}
-          </View>
-
-          {/* LISTA RESULTADOS UBICACIÓN */}
-          {Array.isArray(resultadosUbicacion) && resultadosUbicacion.length > 0 && (
-            <View style={styles.resultadosCard}>
-              {resultadosUbicacion.map((item, index) => {
-                if (!item) return null;
-                const textoMostrar = typeof item === 'string' ? item : (item.display_name || item.name || 'Ubicación');
-
-                return (
-                  <TouchableOpacity
-                    key={item.place_id ? `ub-${item.place_id}` : `ub-idx-${index}`}
-                    style={styles.resultadoItem}
-                    onPress={() => seleccionarUbicacion(item)}
-                  >
-                    <Ionicons name="pin-outline" size={16} color={theme.primary} style={{ marginRight: 8 }} />
-                    <Text style={styles.resultadoTexto} numberOfLines={2}>
-                      {textoMostrar}
+      ) : error ? (
+        <View style={s.estado}>
+          <Ionicons name="alert-circle-outline" size={40} color={theme.dangerText} />
+          <Text style={s.estadoTitulo}>No se pudieron cargar las publicaciones</Text>
+          <Text style={s.estadoTexto}>{error}</Text>
+          <Pressable style={s.botonSec} onPress={() => void cargar()}>
+            <Text style={s.botonSecTexto}>Reintentar</Text>
+          </Pressable>
+        </View>
+      ) : visibles.length === 0 ? (
+        <View style={s.estado}>
+          <Ionicons name="chatbubbles-outline" size={44} color={theme.iconSecondary} />
+          <Text style={s.estadoTitulo}>
+            {publicaciones.length === 0 ? 'Aún no hay publicaciones' : 'No hay publicaciones con ese filtro'}
+          </Text>
+          <Text style={s.estadoTexto}>
+            {publicaciones.length === 0 ? '¡Sé el primero en compartir algo con la comunidad!' : 'Prueba con otra categoría o búsqueda.'}
+          </Text>
+          {publicaciones.length === 0 && (
+            <Pressable style={s.botonNuevo} onPress={() => navigation.navigate('ForoCrearPublicacion')}>
+              <Ionicons name="create-outline" size={18} color="#fff" />
+              <Text style={s.botonNuevoTexto}>Crear publicación</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : (
+        visibles.map((p) => {
+          const autor = autores[p.perfil_id];
+          const nombre = autor?.username || autor?.nombre_completo || 'Rider';
+          const color = COLOR_CATEGORIA[p.categoria] ?? theme.primary;
+          const clave = String(p.id);
+          return (
+            <Pressable
+              key={clave}
+              onPress={() => setAbierta(p)}
+              style={({ hovered }: any) => [s.tarjeta, hovered && s.tarjetaHover]}
+              aria-label={`Abrir publicación ${p.titulo}`}
+            >
+              <View style={s.autorFila}>
+                {autor?.avatar_url ? (
+                  <Image source={{ uri: autor.avatar_url }} style={s.avatar} />
+                ) : (
+                  <View style={[s.avatar, { backgroundColor: color, alignItems: 'center', justifyContent: 'center' }]}>
+                    <Text style={s.avatarLetra}>{nombre.charAt(0).toUpperCase()}</Text>
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={s.autorNombre}>
+                    @{nombre}
+                    {p.perfil_id === miId ? <Text style={s.tuyo}>  · Tú</Text> : null}
+                  </Text>
+                  <Text style={s.fecha}>{hace(p.created_at)}</Text>
+                </View>
+                <View style={[s.etiqueta, { backgroundColor: color + '1A', borderColor: color + '55' }]}>
+                  <Text style={[s.etiquetaTexto, { color }]}>{p.categoria}</Text>
+                </View>
+              </View>
+              <Text style={s.tarjetaTitulo}>{p.titulo}</Text>
+              <Text style={s.tarjetaContenido} numberOfLines={3}>
+                {p.contenido}
+              </Text>
+              <View style={s.pieTarjeta}>
+                {p.categoria === 'Compra/Venta' && (
+                  <View style={[s.etiqueta, { backgroundColor: color, borderColor: color }]}>
+                    <Text style={[s.etiquetaTexto, { color: '#fff' }]}>
+                      {p.perfil_id === miId ? 'Ver ofertas' : 'Hacer oferta'}
                     </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          )}
-        </View>
+                  </View>
+                )}
+                <Text style={[s.verMas, { color: theme.primary, marginLeft: 'auto' } as any]}>Ver publicación →</Text>
+              </View>
+            </Pressable>
+          );
+        })
+      )}
 
-        {/* BOTÓN PUBLICAR USANDO CustomButton IGUAL QUE EN PERFIL */}
-        <View style={styles.footerButton}>
-          {guardando ? (
-            <ActivityIndicator size="large" color={theme.primary} />
-          ) : (
-            <CustomButton title="Publicar en la comunidad" onPress={crearPublicacion} />
-          )}
-        </View>
-
-        <View style={{ height: 40 }} />
-      </ScrollView>
-
-      {/* MODAL MARCA Y MODELO */}
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalBar} />
-            <Text style={styles.modalTitle}>
-              {modalTipo === 'marca' ? 'Selecciona una Marca' : 'Selecciona un Modelo'}
-            </Text>
-
-            <FlatList
-              data={modalTipo === 'marca' ? Object.keys(motosPorMarca) : (motosPorMarca[marca] || [])}
-              keyExtractor={(item) => item}
-              renderItem={({ item }) => (
-                <TouchableOpacity style={styles.modalOption} onPress={() => seleccionarOpcion(item)}>
-                  <Text style={styles.modalOptionText}>{item}</Text>
-                  <Ionicons name="checkmark-circle-outline" size={22} color={theme.primary} />
-                </TouchableOpacity>
-              )}
-            />
-          </View>
-        </TouchableOpacity>
-      </Modal>
-    </View>
+      {abierta && (
+        <PublicacionDetalle
+          publicacion={{ ...abierta, id: String(abierta.id) }}
+          autor={autores[abierta.perfil_id]}
+          color={COLOR_CATEGORIA[abierta.categoria] ?? theme.primary}
+          miId={miId}
+          fecha={hace(abierta.created_at)}
+          onCerrar={() => setAbierta(null)}
+        />
+      )}
+    </ScrollView>
   );
 }
 
-const createStyles = (theme: Theme) =>
+const estilos = (theme: ReturnType<typeof useTheme>['theme']) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: theme.background },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingTop: 50,
-      paddingBottom: 15,
-      paddingHorizontal: 20,
-      backgroundColor: theme.card,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-    },
-    backBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: theme.background,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.textPrimary },
-    scrollContent: { paddingHorizontal: 20, paddingTop: 20 },
-
-    sectionLabel: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: theme.textSecondary,
-      textTransform: 'uppercase',
-      marginBottom: 8,
-      marginTop: 10,
-      marginLeft: 2,
-    },
-
-    inputCard: {
+    contenedor: { flex: 1, backgroundColor: theme.background },
+    contenido: { padding: 20, paddingBottom: 40, width: '100%', maxWidth: 900, alignSelf: 'center' },
+    encabezado: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 } as any,
+    titulo: { fontSize: 26, fontWeight: '800', color: theme.textPrimary },
+    subtitulo: { fontSize: 14, color: theme.textSecondary, marginTop: 2 },
+    botonNuevo: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: theme.card,
-      borderRadius: 16,
+      gap: 6,
+      backgroundColor: theme.primary,
       paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderWidth: 1,
-      borderColor: theme.border,
-      marginBottom: 15,
-    },
-    input: { flex: 1, fontSize: 15, color: theme.textPrimary },
-
-    locationContainer: {
-      marginBottom: 20,
-    },
-    resultadosCard: {
-      backgroundColor: theme.card,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: theme.border,
-      marginTop: -8,
-      marginBottom: 15,
-      elevation: 5,
-      shadowColor: theme.shadow,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.1,
-      shadowRadius: 8,
-    },
-    resultadoItem: {
+      paddingVertical: 11,
+      borderRadius: 10,
+    } as any,
+    botonNuevoTexto: { color: '#fff', fontWeight: '700', fontSize: 14 },
+    buscador: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.divider,
-    },
-    resultadoTexto: { fontSize: 13, color: theme.textPrimary, flex: 1 },
-
-    chipsScroll: { flexDirection: 'row', marginBottom: 15 },
-    chip: {
+      gap: 8,
       backgroundColor: theme.card,
       borderWidth: 1,
       borderColor: theme.border,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
-      borderRadius: 20,
-      marginRight: 10,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      height: 46,
+      marginBottom: 12,
+    } as any,
+    buscadorInput: { flex: 1, fontSize: 15, color: theme.textPrimary, outlineStyle: 'none' } as any,
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18, alignItems: 'center' } as any,
+    chip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.card,
     },
-    chipSelected: { backgroundColor: theme.primary, borderColor: theme.primary },
-    chipText: { fontSize: 14, fontWeight: '600', color: theme.textSecondary },
-    chipTextSelected: { color: theme.onPrimary },
-
-    row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15 },
-    selectCard: {
-      width: '48%',
+    chipTexto: { fontSize: 13, fontWeight: '600', color: theme.textPrimary },
+    recargar: { marginLeft: 'auto', padding: 8, borderRadius: 999, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border } as any,
+    estado: { alignItems: 'center', paddingVertical: 48, gap: 10 } as any,
+    estadoTitulo: { fontSize: 17, fontWeight: '700', color: theme.textPrimary, textAlign: 'center' },
+    estadoTexto: { fontSize: 14, color: theme.textSecondary, textAlign: 'center', maxWidth: 420 },
+    botonSec: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: theme.border, marginTop: 6 },
+    botonSecTexto: { fontWeight: '700', color: theme.textPrimary },
+    tarjeta: {
       backgroundColor: theme.card,
       borderRadius: 16,
-      padding: 14,
       borderWidth: 1,
       borderColor: theme.border,
+      padding: 18,
+      marginBottom: 14,
     },
-    selectCardSub: { fontSize: 11, fontWeight: '700', color: theme.textSecondary, textTransform: 'uppercase' },
-    selectCardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
-    selectCardValue: { fontSize: 15, fontWeight: '600', color: theme.textPrimary },
-
-    footerButton: {
-      marginTop: 20,
-    },
-
-    modalOverlay: { flex: 1, backgroundColor: theme.overlay, justifyContent: 'flex-end' },
-    modalContent: {
-      backgroundColor: theme.card,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
-      maxHeight: '50%',
-    },
-    modalBar: { width: 40, height: 4, backgroundColor: theme.border, borderRadius: 2, alignSelf: 'center', marginBottom: 15 },
-    modalTitle: { fontSize: 16, fontWeight: 'bold', color: theme.textPrimary, marginBottom: 15, textAlign: 'center' },
-    modalOption: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.divider,
-    },
-    modalOptionText: { fontSize: 15, color: theme.textPrimary, fontWeight: '600' },
+    autorFila: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 } as any,
+    avatar: { width: 42, height: 42, borderRadius: 21 },
+    avatarLetra: { color: '#fff', fontWeight: '800', fontSize: 17 },
+    autorNombre: { fontSize: 15, fontWeight: '700', color: theme.textPrimary },
+    tuyo: { fontSize: 13, fontWeight: '600', color: theme.primary },
+    fecha: { fontSize: 12, color: theme.textSecondary, marginTop: 1 },
+    etiqueta: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+    etiquetaTexto: { fontSize: 12, fontWeight: '700' },
+    tarjetaTitulo: { fontSize: 18, fontWeight: '800', color: theme.textPrimary, marginBottom: 6 },
+    tarjetaContenido: { fontSize: 15, lineHeight: 22, color: theme.textPrimary },
+    verMas: { fontWeight: '700', fontSize: 14 },
+    tarjetaHover: { borderColor: theme.primary, boxShadow: '0 10px 26px rgba(15,23,42,0.10)' } as any,
+    pieTarjeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 } as any,
   });

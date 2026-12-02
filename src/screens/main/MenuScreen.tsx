@@ -23,6 +23,14 @@ export default function MenuScreen({ navigation }: any) {
     { id: 'Diagnostico', icon: 'pulse-outline', label: 'Diagnóstico', color: theme.teal },
   ];
 
+  // SECCIÓN: Seguridad vial
+  const seccionSeguridadVial = [
+    { id: 'PreRideChecklist', icon: 'checkbox-outline', label: 'Checklist pre-rodada', color: theme.successText },
+    { id: 'EmergencyServices', icon: 'call-outline', label: 'Auxilio en carretera', color: theme.dangerText },
+    { id: 'FuelRangeCalculator', icon: 'speedometer-outline', label: 'Calculadora de autonomía', color: theme.primary },
+    { id: 'DiarioRutas', icon: 'map-outline', label: 'Diario de rutas', color: theme.primary },
+  ];
+
   // SECCIÓN 3: Ajustes y ayuda
   const seccionAjustesAyuda = [
     { id: 'Ayuda', icon: 'help-circle-outline', label: 'Ayuda y Soporte', color: theme.cyan },
@@ -94,6 +102,14 @@ export default function MenuScreen({ navigation }: any) {
       <View style={styles.tarjetaSeccion}>
         {seccionComunidad.map((item, index) => 
           renderItem(item, index === seccionComunidad.length - 1)
+        )}
+      </View>
+
+      {/* BLOQUE: Seguridad vial */}
+      <Text style={styles.seccionTitulo}>Seguridad vial</Text>
+      <View style={styles.tarjetaSeccion}>
+        {seccionSeguridadVial.map((item, index) =>
+          renderItem(item, index === seccionSeguridadVial.length - 1)
         )}
       </View>
 
